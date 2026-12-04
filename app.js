@@ -63,7 +63,11 @@ const NAH = { name: 'Bahnhof in höchstens 10 Minuten zu Fuß', gilt: (z) => z.f
 const klasse = (k, wert) => { const i = k.grenzen.findIndex((g) => wert <= g); return i < 0 ? k.grenzen.length : i }
 
 // ---------- Karte ----------
-const zustand = { ausschnitt: 'kern', tag: 'mofr', weg: 'zumZugNachMuenchen' }
+// sicht ist der Kartenausschnitt in Kartenmetern (y von Süden). Alle Karten teilen ihn,
+// damit sich die Paare vergleichen lassen. ausschnitt nennt die Voreinstellung, solange
+// niemand verschoben oder vergrößert hat.
+const VOLL = { x: 0, y: 0, ...d.rahmen }
+const zustand = { ausschnitt: 'kern', sicht: { ...d.ausschnitt }, tag: 'mofr', weg: 'zumZugNachMuenchen' }
 const pfad = (zuege) => zuege.map((p) => { let s = ''; for (let i = 0; i < p.length; i += 2) s += `${i ? 'L' : 'M'}${p[i]} ${H - p[i + 1]}`; return s }).join('')
 const GRUND = { fluss: pfad(d.wasser.fluss), kanal: pfad(d.wasser.kanal), haupt: pfad(d.strassen.haupt), neben: pfad(d.strassen.neben), bahn: pfad(d.bahn), grenze: pfad([d.grenze]) + 'Z' }
 const haltNach = (name) => d.halte.find((h) => h.name === name)
@@ -71,10 +75,11 @@ const ORTE = { Thonstetten: 'Thonstetten', Aich: 'Mitte', Pfrombach: 'St. Margar
 
 function karte({ titel, zusatz, wert, klassen, flexPunkte, linien, regional, tippZeilen, ausnahme }) {
   const raus = (z) => ausnahme?.gilt(z)
-  const a = zustand.ausschnitt === 'kern' ? d.ausschnitt : { x: 0, y: 0, ...d.rahmen }
+  const a = zustand.sicht
   const px = a.w / 520 // Kartenmeter je Bildpunkt bei üblicher Breite
-  const s = svg('svg', { class: 'karte', viewBox: `${a.x} ${H - a.y - a.h} ${a.w} ${a.h}`, role: 'img', 'aria-label': `Karte: ${titel}. Die Verteilung steht im Balken darunter.` })
-  const strich = (dAttr, farbe, breite) => s.append(svg('path', { d: dAttr, fill: 'none', stroke: farbe, 'stroke-width': breite, 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))
+  const s = svg('svg', { class: 'karte', viewBox: viewBox(a), role: 'img', 'aria-label': `Karte: ${titel}. Die Verteilung steht im Balken darunter.` })
+  const strich = (dAttr, farbe, breite, strichelung) =>
+    s.append(svg('path', { d: dAttr, fill: 'none', stroke: farbe, 'stroke-width': breite, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round', ...(strichelung ? { 'stroke-dasharray': strichelung } : { 'stroke-linecap': 'round' }) }))
   strich(GRUND.fluss, 'var(--karte-wasser)', 7)
   strich(GRUND.kanal, 'var(--karte-wasser)', 3)
 
@@ -92,8 +97,11 @@ function karte({ titel, zusatz, wert, klassen, flexPunkte, linien, regional, tip
 
   strich(GRUND.neben, 'var(--karte-strasse)', 0.8)
   strich(GRUND.haupt, 'var(--karte-strasse)', 1.6)
-  strich(GRUND.bahn, 'var(--karte-bahn)', 1.5)
-  strich(GRUND.grenze, 'var(--text-leise)', 1)
+  // Bahn als helle Stücke auf dunklem Band, Grenze blass: Beide sollen sich von den
+  // grauen Linien der Regionalbusse unterscheiden.
+  strich(GRUND.bahn, 'var(--karte-bahn)', 3)
+  strich(GRUND.bahn, 'var(--karte-grund)', 1.4, '7 7')
+  strich(GRUND.grenze, 'var(--linie-achse)', 1)
 
   const text = (x, y, inhalt, leise) => s.append(svg('text', { x, y: H - y, 'font-size': 13 * px, 'stroke-width': 3 * px, class: leise ? 'leise' : '' }, inhalt))
   const punkt = (h, r, fuellung, rand, zeile) => {
@@ -111,10 +119,11 @@ function karte({ titel, zusatz, wert, klassen, flexPunkte, linien, regional, tip
       punkt(h, 1.5, 'var(--text)', 'none', zeile)
     }
   if (linien) {
+    if (regional) strich(pfad(d.regionallinien[zustand.tag]), 'var(--text-leise)', 1.5)
     for (const l of d.linien) strich(pfad([l]), 'var(--text)', 2.5)
     if (regional) for (const h of d.halte.filter((h) => h.imNetz[zustand.tag] && !h.linien.length)) punkt(h, 2.8, 'var(--text-leise)', 'var(--flaeche)')
     for (const h of d.halte.filter((h) => h.linien.length)) punkt(h, 3.6, 'var(--flaeche)', 'var(--text)')
-    if (zustand.ausschnitt === 'kern') {
+    if (a.w < 7000) {
       const a682 = haltNach('TSV Moosburg')
       const a684 = haltNach('Westerbergstraße 42')
       text(a682.x + 9 * px, a682.y - 4 * px, '682')
@@ -124,7 +133,7 @@ function karte({ titel, zusatz, wert, klassen, flexPunkte, linien, regional, tip
   const bahnhof = haltNach('Bahnhof')
   if (!linien && !flexPunkte) punkt(bahnhof, 3.6, 'var(--flaeche)', 'var(--text)')
   text(bahnhof.x - 62 * px, bahnhof.y + 5 * px, 'Bahnhof')
-  if (zustand.ausschnitt === 'ganz') for (const [ort, name] of Object.entries(ORTE)) { const h = haltNach(name); text(h.x + 8 * px, h.y + 14 * px, ort, true) }
+  if (a.w >= 7000) for (const [ort, name] of Object.entries(ORTE)) { const h = haltNach(name); text(h.x + 8 * px, h.y + 14 * px, ort, true) }
 
   // Verteilung der Einwohner auf die Klassen: Legende und Tabellenersatz der Karte
   const teile = klassen.namen.map((name, i) => ({ name, farbe: klassen.farben[i], p: anteil((z) => klasse(klassen, wert(z)) === i) }))
@@ -137,12 +146,88 @@ function karte({ titel, zusatz, wert, klassen, flexPunkte, linien, regional, tip
     teil.addEventListener('pointerleave', versteckeTipp)
     balken.append(teil)
   }
-  return el('figure', {}, el('figcaption', {}, titel, el('small', { text: zusatz })), s, balken)
+  bedienbar(s)
+  const stufe = (zeichen, name, faktor) => {
+    const b = el('button', { type: 'button', 'aria-label': name, text: zeichen })
+    b.addEventListener('click', () => {
+      // Die Karten werden neu gezeichnet; der Fokus soll auf dem Knopf derselben Karte bleiben
+      const i = [...document.querySelectorAll('.kartenrahmen')].indexOf(b.closest('.kartenrahmen'))
+      zoome(faktor)
+      sichtFertig()
+      document.querySelectorAll('.kartenrahmen')[i]?.querySelector(`[aria-label="${name}"]`)?.focus()
+    })
+    return b
+  }
+  const rahmen = el('div', { class: 'kartenrahmen' }, s, el('div', { class: 'zoom' }, stufe('+', 'Karte vergrößern', 1 / 1.6), stufe('−', 'Karte verkleinern', 1.6)))
+  return el('figure', {}, el('figcaption', {}, titel, el('small', { text: zusatz })), rahmen, balken)
 }
 
-// Legende der Haltezeichen, in der Reihenfolge der genannten Arten
-const ZEICHEN = { flex: 'FLEX-Haltepunkt', beides: 'FLEX-Haltepunkt und künftig Linienhalt', linie: 'Halt der Linie 682 oder 684', regional: 'Regionalbus-Halt' }
-const zeichen = (arten) => el('ul', { class: 'legende' }, ...arten.map((art) => el('li', {}, el('i', { class: `halt ${art}` }), ZEICHEN[art])))
+// ---------- Karte bewegen ----------
+const viewBox = (a) => `${a.x} ${H - a.y - a.h} ${a.w} ${a.h}`
+// Hält den Ausschnitt im Kartenrahmen und zwischen 600 m Breite und der ganzen Karte
+function begrenze(s) {
+  const seite = s.h / s.w
+  const w = Math.max(600, Math.min(s.w, VOLL.w, VOLL.h / seite))
+  const h = w * seite
+  return { w, h, x: Math.max(0, Math.min(s.x, VOLL.w - w)), y: Math.max(0, Math.min(s.y, VOLL.h - h)) }
+}
+// Während einer Bewegung ändert sich nur der Ausschnitt aller Karten ...
+function setzeSicht(neu) {
+  zustand.sicht = begrenze(neu)
+  for (const k of document.querySelectorAll('svg.karte')) k.setAttribute('viewBox', viewBox(zustand.sicht))
+}
+// ... danach werden sie neu gezeichnet, damit Haltezeichen und Schrift zum Maßstab passen
+function sichtFertig() {
+  zustand.ausschnitt = null
+  for (const k of document.querySelectorAll('[data-schalter="ausschnitt"] button')) k.setAttribute('aria-pressed', 'false')
+  zeichneKarten()
+}
+// Vergrößert oder verkleinert um einen Kartenpunkt, ohne Angabe um die Mitte
+function zoome(faktor, mx, my) {
+  const a = zustand.sicht
+  mx ??= a.x + a.w / 2
+  my ??= a.y + a.h / 2
+  setzeSicht({ w: a.w * faktor, h: a.h * faktor, x: mx - (mx - a.x) * faktor, y: my - (my - a.y) * faktor })
+}
+let nachRad
+function bedienbar(s) {
+  let zug = null
+  s.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0) return
+    zug = { x: ev.clientX, y: ev.clientY, sicht: zustand.sicht, bewegt: false }
+    s.setPointerCapture(ev.pointerId)
+  })
+  s.addEventListener('pointermove', (ev) => {
+    if (!zug) return
+    if (!zug.bewegt && Math.hypot(ev.clientX - zug.x, ev.clientY - zug.y) < 4) return
+    zug.bewegt = true
+    versteckeTipp()
+    const m = zug.sicht.w / s.getBoundingClientRect().width // Kartenmeter je Bildpunkt
+    setzeSicht({ ...zug.sicht, x: zug.sicht.x - (ev.clientX - zug.x) * m, y: zug.sicht.y + (ev.clientY - zug.y) * m })
+  })
+  const ende = () => {
+    const bewegt = zug?.bewegt
+    zug = null
+    if (bewegt) sichtFertig()
+  }
+  s.addEventListener('pointerup', ende)
+  s.addEventListener('pointercancel', ende)
+  // Das Rad allein rollt weiter die Seite. Mit Strg (so meldet sich auch die Spreizgeste
+  // am Touchpad) vergrößert es die Karte um die Stelle unter dem Zeiger.
+  s.addEventListener('wheel', (ev) => {
+    if (!ev.ctrlKey && !ev.metaKey) return
+    ev.preventDefault()
+    const r = s.getBoundingClientRect()
+    const a = zustand.sicht
+    zoome(Math.exp(ev.deltaY * 0.004), a.x + ((ev.clientX - r.left) / r.width) * a.w, a.y + (1 - (ev.clientY - r.top) / r.height) * a.h)
+    clearTimeout(nachRad)
+    nachRad = setTimeout(sichtFertig, 250)
+  }, { passive: false })
+}
+
+// Legende der Zeichen, in der Reihenfolge der genannten Arten
+const ZEICHEN = { flex: 'FLEX-Haltepunkt', beides: 'FLEX-Haltepunkt und künftig Linienhalt', linie: 'Halt der Linie 682 oder 684', linienweg: 'Linie 682 und 684', regional: 'Regionalbus-Halt', regionalweg: 'Regionalbus-Linie' }
+const zeichen = (arten) => el('ul', { class: 'legende' }, ...arten.map((art) => el('li', {}, el('i', { class: `${art.endsWith('weg') ? 'strich' : 'halt'} ${art}` }), ZEICHEN[art])))
 
 function legende(klassen, vorsatz, ausnahme) {
   const ul = el('ul', { class: 'legende' })
@@ -166,7 +251,7 @@ function zeichneFussweg() {
     karte({ titel: 'Heute: FLEX', zusatz: `jeden Tag, ${flex} Haltepunkte, Median ${zahl(median((z) => z.flexM))} m`, wert: (z) => z.flexM, klassen: FUSSWEG, flexPunkte: true, tippZeilen }),
     karte({ titel: 'Geplant: Linien 682 und 684, dazu Regionalbus', zusatz: `${tagName()}, ${linie} und ${dazu} Halte, Median ${zahl(median((z) => z.netzM[tag]))} m`, wert: (z) => z.netzM[tag], klassen: FUSSWEG, linien: true, regional: true, tippZeilen }),
     legende(FUSSWEG, 'Fußweg zum nächsten Halt:'),
-    zeichen(['flex', 'beides', 'linie', 'regional']),
+    zeichen(['flex', 'beides', 'linie', 'linienweg', 'regional', 'regionalweg']),
   )
 }
 
@@ -194,7 +279,7 @@ function zeichneTuer() {
     karte({ titel: 'Heute: FLEX gegen Fußweg', zusatz: 'Untergrenze, jeden Tag gleich', wert: (z) => z.flex - z.fuss, klassen: DIFFERENZ, tippZeilen, ausnahme: NAH }),
     karte({ titel: 'Geplant: Linien und Regionalbus gegen Fußweg', zusatz: `${w.satz}, ${tagName()}`, wert: (z) => z.bus[i] - z.fuss, klassen: DIFFERENZ, linien: true, regional: true, tippZeilen, ausnahme: NAH }),
     legende(DIFFERENZ, 'Bus gegenüber dem Fußweg:', NAH),
-    zeichen(['linie', 'regional']),
+    zeichen(['linie', 'linienweg', 'regional', 'regionalweg']),
   )
 }
 
@@ -394,16 +479,20 @@ function zeichneOrtsteile() {
 }
 
 // ---------- Schalter ----------
-function zeichne() {
+function zeichneKarten() {
   zeichneFussweg()
+  zeichneTuer()
+}
+function zeichne() {
+  zeichneKarten()
   zeichneTakt()
   zeichneWarten()
-  zeichneTuer()
 }
 for (const knopf of document.querySelectorAll('.schalter button'))
   knopf.addEventListener('click', () => {
     const gruppe = knopf.parentElement.dataset.schalter
     zustand[gruppe] = knopf.dataset.wert
+    if (gruppe === 'ausschnitt') zustand.sicht = zustand.ausschnitt === 'kern' ? { ...d.ausschnitt } : { ...VOLL }
     for (const k of document.querySelectorAll(`[data-schalter="${gruppe}"] button`)) k.setAttribute('aria-pressed', k.dataset.wert === zustand[gruppe])
     zeichne()
   })
