@@ -77,8 +77,6 @@ body { margin: 0; background: var(--flaeche); }
 .legende i.halt.regional { width: 9px; height: 9px; margin: 0 1.5px; background: var(--text-leise); }
 .legende i.zone { height: 0; width: 18px; border-radius: 0; border-top: 2px dashed var(--text); }
 .legende i.feld { background: var(--text-leise); border-radius: 1px; }
-.legende i.klein { background: none; position: relative; }
-.legende i.klein::after { content: ""; position: absolute; inset: 3px; background: var(--text-leise); border-radius: 1px; }
 .legende i.strich { height: 3px; border-radius: 2px; width: 16px; }
 
 .takt { display: grid; grid-template-columns: minmax(280px, 520px) 1fr; gap: 16px 40px; align-items: center; }

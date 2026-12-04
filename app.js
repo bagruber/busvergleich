@@ -55,10 +55,8 @@ const DIFFERENZ = {
   namen: ['über 10 min schneller', '5 bis 10 min schneller', '2 bis 5 min schneller', 'etwa gleich', '2 bis 5 min langsamer', '5 bis 10 min langsamer', 'über 10 min langsamer'],
   farben: ['#0f4a96', '#257de0', '#84b9f3', '#cfcfcf', '#f2b3b1', '#e2504f', '#9c1c1e'],
 }
-// Wer in Gehweite des Bahnhofs wohnt, braucht dorthin keinen Bus. Diese Zellen tragen
-// ihre Klassenfarbe, aber als kleines Feld: In voller Größe wären sie die dunkelsten der
-// Karte. Kleiner statt blasser, weil ein aufgehelltes Dunkelrot wie die Klasse
-// "2 bis 5 min langsamer" aussähe. Im Anteilsbalken zählen sie mit, er zeigt alle Einwohner.
+// Wer in Gehweite des Bahnhofs wohnt, braucht dorthin keinen Bus. Die Karten umranden
+// dieses Gebiet (d.gehzone), der Text nennt den Anteil der übrigen Einwohner.
 const NAH = { name: 'Bahnhof in höchstens 10 Minuten zu Fuß', gilt: (z) => z.fuss <= 10 }
 const klasse = (k, wert) => { const i = k.grenzen.findIndex((g) => wert <= g); return i < 0 ? k.grenzen.length : i }
 
@@ -67,21 +65,13 @@ const klasse = (k, wert) => { const i = k.grenzen.findIndex((g) => wert <= g); r
 // damit sich die Paare vergleichen lassen. ausschnitt nennt die Voreinstellung, solange
 // niemand verschoben oder vergrößert hat.
 const VOLL = { x: 0, y: 0, ...d.rahmen }
-const zustand = { ausschnitt: 'kern', sicht: { ...d.ausschnitt }, tag: 'mofr', weg: 'zumZugNachMuenchen', feld: 'gleich' }
+const zustand = { ausschnitt: 'kern', sicht: { ...d.ausschnitt }, tag: 'mofr', weg: 'zumZugNachMuenchen' }
 
-// Variante zum Testen: Kantenlänge eines Felds nach der Zahl der Menschen darin.
-// gleich:    jedes Feld voll, nur die in Bahnhofsnähe klein (bisherige Darstellung)
-// flaeche:   Fläche proportional zu den Einwohnern, voll ab 150
-// flaeche60: dasselbe, voll schon ab 60. Für die meisten Felder bleibt Fläche gleich
-//            Menschen, die Karte wird aber nicht so licht.
-// log:       Kante proportional zum Logarithmus, dünn bewohnte Felder bleiben besser sichtbar
-const VOLL_AB = { flaeche: 150, flaeche60: 60, log: 150 }
-function kante(ew, nah) {
-  if (zustand.feld === 'gleich') return nah ? 40 : 96
-  const voll = VOLL_AB[zustand.feld]
-  const e = Math.min(ew, voll)
-  return zustand.feld === 'log' ? (96 * Math.log(e)) / Math.log(voll) : Math.max(14, 96 * Math.sqrt(e / voll))
-}
+// Kantenlänge eines Felds nach der Zahl der Menschen darin: logarithmisch, voll ab VOLL_AB.
+// Dünn bewohnte Felder bleiben sichtbar, wiegen aber nicht so schwer wie die dichten.
+const VOLL_AB = 100
+const kante = (ew) => (96 * Math.log(Math.min(ew, VOLL_AB))) / Math.log(VOLL_AB)
+
 const pfad = (zuege) => zuege.map((p) => { let s = ''; for (let i = 0; i < p.length; i += 2) s += `${i ? 'L' : 'M'}${p[i]} ${H - p[i + 1]}`; return s }).join('')
 const GRUND = { fluss: pfad(d.wasser.fluss), kanal: pfad(d.wasser.kanal), haupt: pfad(d.strassen.haupt), neben: pfad(d.strassen.neben), bahn: pfad(d.bahn), grenze: pfad([d.grenze]) + 'Z' }
 const haltNach = (name) => d.halte.find((h) => h.name === name)
@@ -99,7 +89,7 @@ function karte({ titel, zusatz, wert, klassen, flexPunkte, linien, regional, tip
 
   const g = svg('g')
   zellen.forEach((z, i) => {
-    const k = kante(z.ew, raus(z))
+    const k = kante(z.ew)
     // Kleine Felder bekommen die ganze Zelle als unsichtbare Fläche für den Zeiger
     if (k < 96) g.append(svg('rect', { x: z.x - 48, y: H - z.y - 48, width: 96, height: 96, fill: 'transparent', 'data-i': i }))
     g.append(svg('rect', { class: 'zelle', x: z.x - k / 2, y: H - z.y - k / 2, width: k, height: k, fill: klassen.farben[klasse(klassen, wert(z))], 'data-i': i }))
@@ -111,7 +101,7 @@ function karte({ titel, zusatz, wert, klassen, flexPunkte, linien, regional, tip
   g.addEventListener('pointerleave', versteckeTipp)
   s.append(g)
 
-  if (ausnahme && zustand.feld !== 'gleich') strich(pfad(d.gehzone), 'var(--text)', 1.5, '5 4')
+  if (ausnahme) strich(pfad(d.gehzone), 'var(--text)', 1.5, '5 4')
   strich(GRUND.neben, 'var(--karte-strasse)', 0.8)
   strich(GRUND.haupt, 'var(--karte-strasse)', 1.6)
   // Bahn als helle Stücke auf dunklem Band, Grenze blass: Beide sollen sich von den
@@ -246,14 +236,12 @@ function bedienbar(s) {
 const ZEICHEN = { flex: 'FLEX-Haltepunkt', beides: 'FLEX-Haltepunkt und künftig Linienhalt', linie: 'Halt der Linie 682 oder 684', linienweg: 'Linie 682 und 684', regional: 'Regionalbus-Halt', regionalweg: 'Regionalbus-Linie' }
 const zeichen = (arten) => el('ul', { class: 'legende' }, ...arten.map((art) => el('li', {}, el('i', { class: `${art.endsWith('weg') ? 'strich' : 'halt'} ${art}` }), ZEICHEN[art])))
 
-// Legende der Feldgrößen, nur in der Variante nach Einwohnern
+// Legende der Feldgrößen
 function groessen() {
-  if (zustand.feld === 'gleich') return ''
   const ul = el('ul', { class: 'legende' }, el('li', { text: 'Einwohner im Feld:' }))
-  const voll = VOLL_AB[zustand.feld]
-  for (const ew of [5, 30, voll]) {
+  for (const ew of [5, 30, VOLL_AB]) {
     const k = (kante(ew) / 96) * 18
-    ul.append(el('li', {}, el('i', { class: 'feld', style: `width:${k}px; height:${k}px` }), ew === voll ? `${ew} und mehr` : String(ew)))
+    ul.append(el('li', {}, el('i', { class: 'feld', style: `width:${k}px; height:${k}px` }), ew === VOLL_AB ? `${ew} und mehr` : String(ew)))
   }
   return ul
 }
@@ -262,7 +250,7 @@ function legende(klassen, vorsatz, ausnahme) {
   const ul = el('ul', { class: 'legende' })
   if (vorsatz) ul.append(el('li', { text: vorsatz }))
   klassen.namen.forEach((n, i) => ul.append(el('li', {}, el('i', { style: `background:${klassen.farben[i]}` }), n)))
-  if (ausnahme) ul.append(zustand.feld === 'gleich' ? el('li', {}, el('i', { class: 'klein' }), `kleines Feld: ${ausnahme.name}`) : el('li', {}, el('i', { class: 'zone' }), `umrandet: ${ausnahme.name}`))
+  if (ausnahme) ul.append(el('li', {}, el('i', { class: 'zone' }), `umrandet: ${ausnahme.name}`))
   return ul
 }
 
@@ -302,7 +290,7 @@ function zeichneTuer() {
   const langsamer = anteil((z) => !NAH.gilt(z) && z.bus[i] >= z.fuss) / fern
   document.getElementById('tuer-text').textContent =
     `Ganzer Weg ${w.satz}, ${zustand.tag === 'mofr' ? 'Montag bis Freitag' : 'am Samstag'}, gegen den Fußweg zum Bahnhof. ` +
-    `${zustand.feld === 'gleich' ? 'Kleine Felder' : 'Umrandet'}: höchstens 10 Minuten zu Fuß (${zahl(100 * (1 - fern))} % der Einwohner). ` +
+    `Umrandet: höchstens 10 Minuten zu Fuß (${zahl(100 * (1 - fern))} % der Einwohner). ` +
     `Von den übrigen sind ${zahl(100 * langsamer)} % mit dem Bus nicht schneller. Der FLEX-Wert ist eine Untergrenze ohne Vorbuch- und Wartezeit.`
   const tippZeilen = (z) => [`zu Fuß zum Bahnhof: ${zahl(z.fuss)} min`, `FLEX, mindestens: ${zahl(z.flex)} min`, `Bus nach Fahrplan: ${zahl(z.bus[i])} min`]
   document.getElementById('karten-tuer').replaceChildren(
@@ -493,7 +481,7 @@ function zeichneMethode() {
     ['Züge', 'Fahrplan bis 12.12.2026 laut MVV. Nach München zählt nur, was ohne Umstieg fährt.'],
     ['Umstieg', `${a.umstieg} Minuten. Gezählt sind die Betriebsstunden des FLEX: werktags 5 bis 22 Uhr, samstags 6 bis 22 Uhr.`],
     ['Nicht gemessen', 'Gepäck, Wetter, eingeschränkte Mobilität.'],
-    ['Karte', '© OpenStreetMap-Mitwirkende, ODbL.'],
+    ['Karte', `Feldgröße nach Einwohnern, logarithmisch, voll ab ${VOLL_AB}. © OpenStreetMap-Mitwirkende, ODbL.`],
   ]
   document.getElementById('methode').replaceChildren(...eintraege.flatMap(([b, t]) => [el('dt', { text: b }), el('dd', { text: t })]))
 }
