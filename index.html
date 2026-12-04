@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>FLEX oder Linienbus? Moosburg ab 2028</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<main class="seite">
+
+<header>
+  <h1>FLEX oder Linienbus?</h1>
+  <p class="vorspann">Geplant ist, den FLEX in Moosburg ab 2028 durch die Buslinien 682 und 684 zu ersetzen. Was sich an einem Werktag ändert:</p>
+  <dl class="kennzahlen" id="kennzahlen"></dl>
+  <p class="stand">Skizze vom 4. Dezember 2026, Zahlen vorläufig. Bestehende Regionalbusse sind mitgerechnet.</p>
+</header>
+
+<section>
+  <h2>Wie weit ist es zum nächsten Halt?</h2>
+  <p id="fussweg-text"></p>
+  <div class="filter">
+    <div class="schalter" role="group" aria-label="Tag" data-schalter="tag">
+      <button type="button" data-wert="mofr" aria-pressed="true">Montag bis Freitag</button>
+      <button type="button" data-wert="sa" aria-pressed="false">Samstag</button>
+    </div>
+    <div class="schalter" role="group" aria-label="Kartenausschnitt" data-schalter="ausschnitt">
+      <button type="button" data-wert="kern" aria-pressed="true">Kernstadt</button>
+      <button type="button" data-wert="ganz" aria-pressed="false">Ganzes Stadtgebiet</button>
+    </div>
+  </div>
+  <div class="paar" id="karten-fussweg"></div>
+</section>
+
+<section>
+  <h2>Was fährt in den Ortsteilen?</h2>
+  <p id="ortsteile-text"></p>
+  <div class="tabelle ortsteile">
+    <div><table id="ortsteile"></table></div>
+    <p class="fussnote">Fahrten zum Bahnhof / zurück, Fahrplan 2026. Fußweg im Mittel, zum nächsten Halt mit mindestens acht Fahrten je Richtung.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Passt der Bus zum Zug?</h2>
+  <div class="filter">
+    <div class="schalter" role="group" aria-label="Tag" data-schalter="tag">
+      <button type="button" data-wert="mofr" aria-pressed="true">Montag bis Freitag</button>
+      <button type="button" data-wert="sa" aria-pressed="false">Samstag</button>
+    </div>
+    <div class="schalter" role="group" aria-label="Weg" data-schalter="weg">
+      <button type="button" data-wert="zumZugNachMuenchen" aria-pressed="true">Zum Zug nach München</button>
+      <button type="button" data-wert="zumZugNachLandshut" aria-pressed="false">Zum Zug nach Landshut</button>
+      <button type="button" data-wert="vomZugAusMuenchen" aria-pressed="false">Vom Zug aus München</button>
+      <button type="button" data-wert="vomZugAusLandshut" aria-pressed="false">Vom Zug aus Landshut</button>
+    </div>
+  </div>
+
+  <h3 id="takt-titel"></h3>
+  <p id="takt-text"></p>
+  <div class="takt" id="takt"></div>
+
+  <h3 id="warten-titel"></h3>
+  <p id="warten-text"></p>
+  <div class="vielfache" id="warten"></div>
+  <details class="tabelle"><summary>Als Tabelle</summary><div id="warten-tabelle"></div></details>
+</section>
+
+<section>
+  <h2>Bus oder gleich zu Fuß?</h2>
+  <p id="tuer-text"></p>
+  <div class="filter">
+    <div class="schalter" role="group" aria-label="Tag" data-schalter="tag">
+      <button type="button" data-wert="mofr" aria-pressed="true">Montag bis Freitag</button>
+      <button type="button" data-wert="sa" aria-pressed="false">Samstag</button>
+    </div>
+    <div class="schalter" role="group" aria-label="Weg" data-schalter="weg">
+      <button type="button" data-wert="zumZugNachMuenchen" aria-pressed="true">Zum Zug nach München</button>
+      <button type="button" data-wert="zumZugNachLandshut" aria-pressed="false">Zum Zug nach Landshut</button>
+      <button type="button" data-wert="vomZugAusMuenchen" aria-pressed="false">Vom Zug aus München</button>
+      <button type="button" data-wert="vomZugAusLandshut" aria-pressed="false">Vom Zug aus Landshut</button>
+    </div>
+    <div class="schalter" role="group" aria-label="Kartenausschnitt" data-schalter="ausschnitt">
+      <button type="button" data-wert="kern" aria-pressed="true">Kernstadt</button>
+      <button type="button" data-wert="ganz" aria-pressed="false">Ganzes Stadtgebiet</button>
+    </div>
+  </div>
+  <div class="paar" id="karten-tuer"></div>
+</section>
+
+<section class="methode">
+  <h2>So wurde gerechnet</h2>
+  <dl id="methode"></dl>
+</section>
+
+</main>
+<div class="tipp" id="tipp" hidden></div>
+<script src="daten.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

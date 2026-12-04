@@ -1,0 +1,107 @@
+:root {
+  color-scheme: light;
+  /* Auf moosburg.eu greifen die Tokens der Domain, sonst die Werte dahinter */
+  --flaeche: var(--color-cream, #ffffff);
+  --text: var(--color-ink, #191919);
+  --text-leise: var(--color-ink-soft, #666666);
+  --linie-fein: var(--color-ink-line, #e7e7e7);
+  --linie-achse: #c2c2c2;
+  --karte-grund: var(--color-cream-dark, #f3f2ee);
+  --karte-wasser: #c3d9ea;
+  --karte-strasse: #ffffff;
+  --karte-bahn: #8a8a8a;
+  --reihe-bus: #257de0;
+  --reihe-zug: #f47230;
+}
+
+/* Elementregeln gelten nur innerhalb von .seite: Auf moosburg.eu stehen Betreiberzeile
+   und Fußzeile der Domain auf derselben Seite. */
+body { margin: 0; background: var(--flaeche); }
+.seite, .seite *, .tipp { box-sizing: border-box; }
+.seite { max-width: 1120px; margin: 0 auto; padding: 32px 20px 80px; color: var(--text); font: 16px/1.5 var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif); }
+
+/* Kopf der Domain auf die Breite dieser Seite bringen */
+.skizze-kopf.wrap { max-width: 1120px; padding-left: 20px; padding-right: 20px; }
+
+.seite h1 { font-size: clamp(1.6rem, 4vw, 2.3rem); line-height: 1.15; margin: 0 0 12px; }
+.seite h2 { font-size: 1.4rem; line-height: 1.2; margin: 0 0 8px; }
+.seite h3 { font-size: 1.05rem; margin: 32px 0 4px; font-weight: 650; }
+.seite p { margin: 0 0 16px; max-width: 68ch; }
+.seite .vorspann { font-size: 1.1rem; color: var(--text-leise); }
+.seite .stand { font-size: 0.9rem; color: var(--text-leise); }
+.seite section { margin-top: 64px; }
+
+.kennzahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 24px 28px; margin: 24px 0 16px; padding: 24px 0; border-top: 1px solid var(--linie-fein); border-bottom: 1px solid var(--linie-fein); }
+.kennzahlen div { margin: 0; }
+.kennzahlen dt { font-size: 1.5rem; font-weight: 650; line-height: 1.1; white-space: nowrap; }
+.kennzahlen dd { margin: 6px 0 0; color: var(--text-leise); font-size: 0.9rem; line-height: 1.4; }
+
+.filter { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 0 0 16px; }
+.schalter { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; }
+.filter .schalter { margin: 0; }
+.schalter button { font: inherit; font-size: 0.9rem; padding: 6px 12px; border: 1px solid var(--linie-achse); border-radius: 6px; background: var(--flaeche); color: var(--text); cursor: pointer; }
+.schalter button:hover { background: #f4f4f4; }
+.schalter button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--flaeche); }
+.schalter button:focus-visible { outline: 2px solid var(--reihe-bus); outline-offset: 2px; }
+
+.paar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+@media (max-width: 700px) { .paar { grid-template-columns: minmax(0, 1fr); } }
+.paar figure { margin: 0; min-width: 0; }
+.paar .legende { grid-column: 1 / -1; }
+.paar .legende + .legende { margin-top: -20px; }
+.paar figcaption { font-weight: 650; margin: 0 0 8px; }
+.paar figcaption small { display: block; font-weight: 400; color: var(--text-leise); font-size: 0.85rem; }
+.karte { display: block; width: 100%; height: auto; background: var(--karte-grund); border-radius: 6px; }
+.karte .zelle:hover { stroke: var(--text); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.karte text { font-family: var(--font-sans, system-ui, sans-serif); font-weight: 600; fill: var(--text); paint-order: stroke; stroke: var(--karte-grund); stroke-linejoin: round; }
+.karte text.leise { font-weight: 400; fill: var(--text-leise); }
+
+.anteile { display: flex; height: 28px; gap: 2px; margin: 12px 0 8px; }
+.anteile span { display: flex; align-items: center; padding: 0 6px; border-radius: 4px; font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: visible; min-width: 0; }
+.legende { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--text-leise); }
+.legende li { display: flex; align-items: center; gap: 6px; }
+.legende i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.legende i.halt { border-radius: 50%; }
+.legende i.halt.flex { width: 8px; height: 8px; margin: 0 2px; background: var(--text); }
+.legende i.halt.linie { background: var(--flaeche); border: 2px solid var(--text); }
+.legende i.halt.beides { background: var(--text); border: 2px solid var(--text); box-shadow: inset 0 0 0 2px var(--flaeche); }
+.legende i.halt.regional { width: 9px; height: 9px; margin: 0 1.5px; background: var(--text-leise); }
+.legende i.klein { background: none; position: relative; }
+.legende i.klein::after { content: ""; position: absolute; inset: 3px; background: var(--text-leise); border-radius: 1px; }
+.legende i.strich { height: 3px; border-radius: 2px; width: 16px; }
+
+.takt { display: grid; grid-template-columns: minmax(280px, 520px) 1fr; gap: 16px 40px; align-items: center; }
+.takt svg { width: 100%; height: auto; display: block; }
+.takt text { font: 12px var(--font-sans, system-ui, sans-serif); fill: var(--text-leise); }
+.takt .stark { font-weight: 650; fill: var(--text); }
+.takt-liste { margin: 0; padding: 0; list-style: none; }
+.takt-liste li { padding: 8px 0; border-bottom: 1px solid var(--linie-fein); display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
+.takt-liste b { font-weight: 650; }
+.takt-liste span { color: var(--text-leise); font-size: 0.9rem; text-align: right; }
+@media (max-width: 760px) { .takt { grid-template-columns: 1fr; } }
+
+.vielfache { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 32px 32px; }
+.vielfache figure { margin: 0; }
+.vielfache figcaption { font-weight: 650; line-height: 1.3; }
+.vielfache figcaption small { display: block; font-weight: 400; color: var(--text-leise); font-size: 0.8rem; margin-top: 2px; min-height: 2.6em; }
+.vielfache .wert { font-size: 0.9rem; margin: 6px 0 0; }
+.vielfache svg { width: 100%; height: auto; display: block; margin-top: 4px; }
+.vielfache text { font: 11px var(--font-sans, system-ui, sans-serif); fill: var(--text-leise); font-variant-numeric: tabular-nums; }
+.balken:hover, .balken:focus { filter: brightness(0.85); outline: none; }
+
+.tabelle { margin-top: 16px; }
+.tabelle.ortsteile table { margin-top: 0; font-size: 0.95rem; }
+.seite .fussnote { font-size: 0.85rem; color: var(--text-leise); margin-top: 12px; }
+.tabelle summary { cursor: pointer; color: var(--text-leise); font-size: 0.9rem; }
+.tabelle table { border-collapse: collapse; margin-top: 12px; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.tabelle th, .tabelle td { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--linie-fein); text-align: right; vertical-align: top; }
+.tabelle th:first-child, .tabelle td:first-child { text-align: left; }
+.tabelle div { overflow-x: auto; }
+
+.methode dl { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: 12px 24px; margin: 0; }
+.methode dt { font-weight: 650; }
+.methode dd { margin: 0; color: var(--text-leise); max-width: 70ch; }
+@media (max-width: 600px) { .methode dl { grid-template-columns: 1fr; gap: 2px 0; } .methode dd { margin-bottom: 12px; } }
+
+.tipp { font: 16px/1.5 var(--font-sans, system-ui, sans-serif); position: fixed; z-index: 10; pointer-events: none; background: var(--text); color: var(--flaeche); padding: 8px 10px; border-radius: 6px; font-size: 0.82rem; line-height: 1.35; max-width: 260px; }
+.tipp b { display: block; font-size: 0.95rem; }
