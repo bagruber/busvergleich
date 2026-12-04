@@ -67,7 +67,18 @@ const klasse = (k, wert) => { const i = k.grenzen.findIndex((g) => wert <= g); r
 // damit sich die Paare vergleichen lassen. ausschnitt nennt die Voreinstellung, solange
 // niemand verschoben oder vergrößert hat.
 const VOLL = { x: 0, y: 0, ...d.rahmen }
-const zustand = { ausschnitt: 'kern', sicht: { ...d.ausschnitt }, tag: 'mofr', weg: 'zumZugNachMuenchen' }
+const zustand = { ausschnitt: 'kern', sicht: { ...d.ausschnitt }, tag: 'mofr', weg: 'zumZugNachMuenchen', feld: 'gleich' }
+
+// Variante zum Testen: Kantenlänge eines Felds nach der Zahl der Menschen darin.
+// gleich:  jedes Feld voll, nur die in Bahnhofsnähe klein (bisherige Darstellung)
+// flaeche: Fläche proportional zu den Einwohnern, voll ab VOLL_AB
+// log:     Kante proportional zum Logarithmus, dünn bewohnte Felder bleiben besser sichtbar
+const VOLL_AB = 150
+function kante(ew, nah) {
+  if (zustand.feld === 'gleich') return nah ? 40 : 96
+  const e = Math.min(ew, VOLL_AB)
+  return zustand.feld === 'flaeche' ? Math.max(14, 96 * Math.sqrt(e / VOLL_AB)) : (96 * Math.log(e)) / Math.log(VOLL_AB)
+}
 const pfad = (zuege) => zuege.map((p) => { let s = ''; for (let i = 0; i < p.length; i += 2) s += `${i ? 'L' : 'M'}${p[i]} ${H - p[i + 1]}`; return s }).join('')
 const GRUND = { fluss: pfad(d.wasser.fluss), kanal: pfad(d.wasser.kanal), haupt: pfad(d.strassen.haupt), neben: pfad(d.strassen.neben), bahn: pfad(d.bahn), grenze: pfad([d.grenze]) + 'Z' }
 const haltNach = (name) => d.halte.find((h) => h.name === name)
@@ -85,8 +96,10 @@ function karte({ titel, zusatz, wert, klassen, flexPunkte, linien, regional, tip
 
   const g = svg('g')
   zellen.forEach((z, i) => {
-    const kante = raus(z) ? 40 : 96
-    g.append(svg('rect', { class: 'zelle', x: z.x - kante / 2, y: H - z.y - kante / 2, width: kante, height: kante, fill: klassen.farben[klasse(klassen, wert(z))], 'data-i': i }))
+    const k = kante(z.ew, raus(z))
+    // Kleine Felder bekommen die ganze Zelle als unsichtbare Fläche für den Zeiger
+    if (k < 96) g.append(svg('rect', { x: z.x - 48, y: H - z.y - 48, width: 96, height: 96, fill: 'transparent', 'data-i': i }))
+    g.append(svg('rect', { class: 'zelle', x: z.x - k / 2, y: H - z.y - k / 2, width: k, height: k, fill: klassen.farben[klasse(klassen, wert(z))], 'data-i': i }))
   })
   g.addEventListener('pointermove', (ev) => {
     const z = zellen[ev.target.dataset.i]
@@ -95,6 +108,7 @@ function karte({ titel, zusatz, wert, klassen, flexPunkte, linien, regional, tip
   g.addEventListener('pointerleave', versteckeTipp)
   s.append(g)
 
+  if (ausnahme && zustand.feld !== 'gleich') strich(pfad(d.gehzone), 'var(--text)', 1.5, '5 4')
   strich(GRUND.neben, 'var(--karte-strasse)', 0.8)
   strich(GRUND.haupt, 'var(--karte-strasse)', 1.6)
   // Bahn als helle Stücke auf dunklem Band, Grenze blass: Beide sollen sich von den
@@ -229,11 +243,22 @@ function bedienbar(s) {
 const ZEICHEN = { flex: 'FLEX-Haltepunkt', beides: 'FLEX-Haltepunkt und künftig Linienhalt', linie: 'Halt der Linie 682 oder 684', linienweg: 'Linie 682 und 684', regional: 'Regionalbus-Halt', regionalweg: 'Regionalbus-Linie' }
 const zeichen = (arten) => el('ul', { class: 'legende' }, ...arten.map((art) => el('li', {}, el('i', { class: `${art.endsWith('weg') ? 'strich' : 'halt'} ${art}` }), ZEICHEN[art])))
 
+// Legende der Feldgrößen, nur in der Variante nach Einwohnern
+function groessen() {
+  if (zustand.feld === 'gleich') return ''
+  const ul = el('ul', { class: 'legende' }, el('li', { text: 'Einwohner im Feld:' }))
+  for (const ew of [5, 30, VOLL_AB]) {
+    const k = (kante(ew) / 96) * 18
+    ul.append(el('li', {}, el('i', { class: 'feld', style: `width:${k}px; height:${k}px` }), ew === VOLL_AB ? `${ew} und mehr` : String(ew)))
+  }
+  return ul
+}
+
 function legende(klassen, vorsatz, ausnahme) {
   const ul = el('ul', { class: 'legende' })
   if (vorsatz) ul.append(el('li', { text: vorsatz }))
   klassen.namen.forEach((n, i) => ul.append(el('li', {}, el('i', { style: `background:${klassen.farben[i]}` }), n)))
-  if (ausnahme) ul.append(el('li', {}, el('i', { class: 'klein' }), `kleines Feld: ${ausnahme.name}`))
+  if (ausnahme) ul.append(zustand.feld === 'gleich' ? el('li', {}, el('i', { class: 'klein' }), `kleines Feld: ${ausnahme.name}`) : el('li', {}, el('i', { class: 'zone' }), `umrandet: ${ausnahme.name}`))
   return ul
 }
 
@@ -251,6 +276,7 @@ function zeichneFussweg() {
     karte({ titel: 'Heute: FLEX', zusatz: `jeden Tag, ${flex} Haltepunkte, Median ${zahl(median((z) => z.flexM))} m`, wert: (z) => z.flexM, klassen: FUSSWEG, flexPunkte: true, tippZeilen }),
     karte({ titel: 'Geplant: Linien 682 und 684, dazu Regionalbus', zusatz: `${tagName()}, ${linie} und ${dazu} Halte, Median ${zahl(median((z) => z.netzM[tag]))} m`, wert: (z) => z.netzM[tag], klassen: FUSSWEG, linien: true, regional: true, tippZeilen }),
     legende(FUSSWEG, 'Fußweg zum nächsten Halt:'),
+    groessen(),
     zeichen(['flex', 'beides', 'linie', 'linienweg', 'regional', 'regionalweg']),
   )
 }
@@ -272,13 +298,14 @@ function zeichneTuer() {
   const langsamer = anteil((z) => !NAH.gilt(z) && z.bus[i] >= z.fuss) / fern
   document.getElementById('tuer-text').textContent =
     `Ganzer Weg ${w.satz}, ${zustand.tag === 'mofr' ? 'Montag bis Freitag' : 'am Samstag'}, gegen den Fußweg zum Bahnhof. ` +
-    `Kleine Felder: höchstens 10 Minuten zu Fuß (${zahl(100 * (1 - fern))} % der Einwohner). ` +
+    `${zustand.feld === 'gleich' ? 'Kleine Felder' : 'Umrandet'}: höchstens 10 Minuten zu Fuß (${zahl(100 * (1 - fern))} % der Einwohner). ` +
     `Von den übrigen sind ${zahl(100 * langsamer)} % mit dem Bus nicht schneller. Der FLEX-Wert ist eine Untergrenze ohne Vorbuch- und Wartezeit.`
   const tippZeilen = (z) => [`zu Fuß zum Bahnhof: ${zahl(z.fuss)} min`, `FLEX, mindestens: ${zahl(z.flex)} min`, `Bus nach Fahrplan: ${zahl(z.bus[i])} min`]
   document.getElementById('karten-tuer').replaceChildren(
     karte({ titel: 'Heute: FLEX gegen Fußweg', zusatz: 'Untergrenze, jeden Tag gleich', wert: (z) => z.flex - z.fuss, klassen: DIFFERENZ, tippZeilen, ausnahme: NAH }),
     karte({ titel: 'Geplant: Linien und Regionalbus gegen Fußweg', zusatz: `${w.satz}, ${tagName()}`, wert: (z) => z.bus[i] - z.fuss, klassen: DIFFERENZ, linien: true, regional: true, tippZeilen, ausnahme: NAH }),
     legende(DIFFERENZ, 'Bus gegenüber dem Fußweg:', NAH),
+    groessen(),
     zeichen(['linie', 'linienweg', 'regional', 'regionalweg']),
   )
 }

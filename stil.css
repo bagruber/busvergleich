@@ -49,6 +49,7 @@ body { margin: 0; background: var(--flaeche); }
 .paar figure { margin: 0; min-width: 0; }
 .paar .legende { grid-column: 1 / -1; }
 .paar .legende + .legende { margin-top: -20px; }
+.legende { align-items: center; }
 .paar figcaption { font-weight: 650; margin: 0 0 8px; }
 .paar figcaption small { display: block; font-weight: 400; color: var(--text-leise); font-size: 0.85rem; }
 .karte { display: block; width: 100%; height: auto; background: var(--karte-grund); border-radius: 6px; cursor: grab; user-select: none; touch-action: pan-y; }
@@ -74,6 +75,8 @@ body { margin: 0; background: var(--flaeche); }
 .legende i.halt.linie { background: var(--flaeche); border: 2px solid var(--text); }
 .legende i.halt.beides { background: var(--text); border: 2px solid var(--text); box-shadow: inset 0 0 0 2px var(--flaeche); }
 .legende i.halt.regional { width: 9px; height: 9px; margin: 0 1.5px; background: var(--text-leise); }
+.legende i.zone { height: 0; width: 18px; border-radius: 0; border-top: 2px dashed var(--text); }
+.legende i.feld { background: var(--text-leise); border-radius: 1px; }
 .legende i.klein { background: none; position: relative; }
 .legende i.klein::after { content: ""; position: absolute; inset: 3px; background: var(--text-leise); border-radius: 1px; }
 .legende i.strich { height: 3px; border-radius: 2px; width: 16px; }
